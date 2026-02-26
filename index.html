@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusMate 🪄 - おやこで一緒にタスクを小さく</title>
+  <style>
+    /* CSS（デザイン）の部分 */
+    body { 
+      background-color: #FFFBE6; 
+      display: flex; 
+      justify-content: center; 
+      padding-top: 40px; 
+      font-family: 'Helvetica Neue', Arial, sans-serif; 
+      color: #333;
+    }
+    .container { 
+      text-align: center; 
+      width: 90%; 
+      max-width: 450px; 
+    }
+    .header h1 {
+      color: #FF8C00;
+      margin-bottom: 5px;
+      font-size: 32px;
+    }
+    .header p {
+      color: #666;
+      font-size: 14px;
+      margin-top: 0;
+      margin-bottom: 25px;
+    }
+    .input-field { 
+      width: 100%; 
+      padding: 18px; 
+      font-size: 18px; 
+      border: 3px solid #FFCE54; 
+      border-radius: 20px; 
+      margin-bottom: 15px; 
+      box-sizing: border-box; 
+      outline: none; 
+      transition: 0.2s;
+    }
+    .input-field:focus {
+      border-color: #FF8C00;
+    }
+    .ai-btn { 
+      background-color: #FF8C00; 
+      color: white; 
+      border: none; 
+      padding: 16px 20px; 
+      border-radius: 20px; 
+      font-size: 18px;
+      font-weight: bold; 
+      cursor: pointer; 
+      margin-bottom: 25px; 
+      width: 100%; 
+      box-shadow: 0 4px 0 #D67600; 
+    }
+    .ai-btn:active {
+      transform: translateY(4px);
+      box-shadow: none;
+    }
+    .ai-btn:disabled {
+      background-color: #ccc;
+      box-shadow: 0 4px 0 #aaa;
+      cursor: not-allowed;
+    }
+    .step-card { 
+      background: white; 
+      padding: 20px; 
+      margin-bottom: 15px; 
+      border-radius: 16px; 
+      box-shadow: 0 6px 12px rgba(0,0,0,0.05); 
+      text-align: left; 
+      animation: slideIn 0.3s ease-out; 
+      font-size: 18px; 
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      cursor: pointer; 
+      transition: 0.3s;
+    }
+    .step-card:hover {
+      transform: scale(1.02);
+    }
+    .check-circle {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #ddd;
+      border-radius: 50%;
+      margin-right: 15px;
+      display: inline-block;
+      transition: 0.3s;
+      flex-shrink: 0;
+    }
+    .step-card.completed {
+      background-color: #f0f8ff;
+      color: #a0a0a0;
+      text-decoration: line-through;
+    }
+    .step-card.completed .check-circle {
+      background-color: #4CAF50;
+      border-color: #4CAF50;
+      position: relative;
+    }
+    .step-card.completed .check-circle::after {
+      content: "✔";
+      color: white;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 18px;
+    }
+    @keyframes slideIn { 
+      from { opacity: 0; transform: translateY(15px); } 
+      to { opacity: 1; transform: translateY(0); } 
+    }
+    .success-area {
+      margin-top: 30px;
+      animation: zoomIn 0.5s ease-out;
+    }
+    .success-text {
+      color: #E91E63;
+      font-size: 28px;
+    }
+    @keyframes zoomIn {
+      0% { transform: scale(0); }
+      80% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="header">
+      <h1>FocusMate 🪄</h1>
+      <p>〜 おやこで一緒にタスクを小さく 〜</p>
+    </div>
+    
+    <div class="input-area">
+      <input type="text" id="taskInput" placeholder="なにをがんばる？（例：宿題）" class="input-field">
+      <button id="aiButton" class="ai-btn">AIに作戦をきく ✨</button>
+    </div>
+
+    <div id="stepList" class="step-list"></div>
+
+    <div id="successArea" class="success-area" style="display:none;">
+      <h2 class="success-text">ぜんぶできた！大天才！🏆</h2>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script>
+    const API_KEY = 'AIzaSyBtyRNBEeIRGRgcN9iT2OCxyNkXtp_eJKo'; 
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+
+    const aiButton = document.getElementById('aiButton');
+    const stepList = document.getElementById('stepList');
+    const input = document.getElementById('taskInput');
+    const successArea = document.getElementById('successArea');
+
+    aiButton.addEventListener('click', async () => {
+      const task = input.value;
+      if (!task) return alert("なにをがんばるか入力してね！");
+
+      stepList.innerHTML = "<div class='step-card' style='justify-content:center; color:#FF8C00;'>AIが作戦を考えています...🧠✨</div>";
+      successArea.style.display = "none";
+      aiButton.disabled = true;
+
+      const prompt = `あなたはADHD専門のライフコーチです。「${task}」というタスクを、実行機能がフリーズしている子供でも、親と一緒に「これならすぐできそう！」と動けるように、3つの「極限までハードルを下げた具体的なステップ」に分解してください。・1ステップ15文字以内・少しテンションが上がる絵文字をつけて・ステップのみを3行で答えて`;
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+
+        const data = await response.json();
+        if (data.error) throw new Error(data.error.message);
+
+        const aiText = data.candidates[0].content.parts[0].text;
+        const steps = aiText.split('\n').filter(s => s.trim() !== "");
+
+        stepList.innerHTML = ""; 
+        let completedCount = 0; 
+
+        steps.forEach((text, i) => {
+          setTimeout(() => {
+            const card = document.createElement('div');
+            card.className = 'step-card';
+            card.innerHTML = `<span class="check-circle"></span><span class="step-text">${text}</span>`;
+            
+            card.addEventListener('click', () => {
+              if (!card.classList.contains('completed')) {
+                card.classList.add('completed');
+                completedCount++;
+                if (completedCount === steps.length) {
+                  triggerSuccess();
+                }
+              } else {
+                card.classList.remove('completed');
+                completedCount--;
+                successArea.style.display = "none";
+              }
+            });
+            stepList.appendChild(card);
+          }, i * 500); 
+        });
+
+      } catch (error) {
+        stepList.innerHTML = `<div class='step-card' style='color:#FF8C00; font-size:14px; justify-content:center;'>
+          <b>※AIがちょっとお休み中みたいです。<br>少し待ってからもう一度押してね！</b>
+        </div>`;
+      } finally {
+        aiButton.disabled = false;
+      }
+    });
+
+    function triggerSuccess() {
+      successArea.style.display = "block";
+      confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 } });
+      setTimeout(() => {
+        confetti({ particleCount: 150, spread: 120, origin: { y: 0.5 } });
+      }, 500);
+    }
+  </script>
+</body>
+</html>
